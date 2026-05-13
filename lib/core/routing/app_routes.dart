@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 /// Centralized route definitions for the Math Genius app
 /// Provides type-safe navigation with parameters
@@ -155,14 +156,18 @@ class RouteGuards {
 
   /// Check if user is authenticated
   static bool isAuthenticated() {
-    // TODO: Implement actual authentication check
-    return true; // Placeholder
+    return firebase_auth.FirebaseAuth.instance.currentUser != null;
   }
 
   /// Check if user has required role
   static bool hasRole(String requiredRole) {
-    // TODO: Implement role-based access control
-    return true; // Placeholder
+    final user = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (user == null) return false;
+
+    // Placeholder role strategy until custom claims/profile roles are wired:
+    // authenticated users can access non-admin routes; admin remains restricted.
+    if (requiredRole == 'admin') return false;
+    return true;
   }
 
   /// Check if user can access admin features
