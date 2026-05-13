@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 // Core imports
 import '../barrel.dart';
@@ -27,17 +28,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.welcome,
     debugLogDiagnostics: kDebugMode,
 
-    // Simple authentication redirect (disabled for now)
-    // redirect: (context, state) async {
-    //   // Check authentication for protected routes
-    //   if (!_isPublicRoute(state.uri.path)) {
-    //     final isAuthenticated = await NavigationEnhancements.isUserAuthenticated(prefs);
-    //     if (!isAuthenticated) {
-    //       return AppRoutes.auth;
-    //     }
-    //   }
-    //   return null;
-    // },
+    // Authentication redirect for protected routes
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final isPublicRoute = _isPublicRoute(path);
+      final isAuthenticated = firebase_auth.FirebaseAuth.instance.currentUser != null;
+
+      if (!isAuthenticated && !isPublicRoute) {
+        return AppRoutes.auth;
+      }
+
+      if (isAuthenticated && (path == AppRoutes.auth || path == AppRoutes.welcome)) {
+        return AppRoutes.home;
+      }
+
+      return null;
+    },
     routes: [
       // Authentication & Onboarding Routes
       GoRoute(
@@ -337,6 +343,20 @@ Page<dynamic> _buildPage(GoRouterState state, Widget child) {
     },
     transitionDuration: const Duration(milliseconds: 300),
   );
+}
+
+
+/// Public routes that can be accessed without authentication.
+bool _isPublicRoute(String path) {
+  const publicRoutes = <String>{
+    AppRoutes.welcome,
+    AppRoutes.auth,
+    AppRoutes.help,
+    '/help/tutorials',
+    '/help/faq',
+  };
+
+  return publicRoutes.contains(path);
 }
 
 // Placeholder screens for routes that don't have implementations yet
