@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 // Core imports
 import '../barrel.dart';
@@ -27,17 +30,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.welcome,
     debugLogDiagnostics: kDebugMode,
 
-    // Simple authentication redirect (disabled for now)
-    // redirect: (context, state) async {
-    //   // Check authentication for protected routes
-    //   if (!_isPublicRoute(state.uri.path)) {
-    //     final isAuthenticated = await NavigationEnhancements.isUserAuthenticated(prefs);
-    //     if (!isAuthenticated) {
-    //       return AppRoutes.auth;
-    //     }
-    //   }
-    //   return null;
-    // },
+    refreshListenable: GoRouterRefreshStream(
+      firebase_auth.FirebaseAuth.instance.authStateChanges(),
+    ),
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final isAuthenticated =
+          firebase_auth.FirebaseAuth.instance.currentUser != null;
+
+      if (!isAuthenticated && !_isPublicRoute(path)) {
+        return Uri(
+          path: AppRoutes.auth,
+          queryParameters: {'from': state.uri.toString()},
+        ).toString();
+      }
+
+      if (isAuthenticated && _isAuthEntryRoute(path)) {
+        return AppRoutes.home;
+      }
+
+      return null;
+    },
     routes: [
       // Authentication & Onboarding Routes
       GoRoute(
@@ -337,6 +350,44 @@ Page<dynamic> _buildPage(GoRouterState state, Widget child) {
     },
     transitionDuration: const Duration(milliseconds: 300),
   );
+}
+
+/// Routes that are part of the unauthenticated entry/onboarding flow.
+bool _isAuthEntryRoute(String path) {
+  return path == AppRoutes.welcome || path == AppRoutes.auth;
+}
+
+/// Public routes that can be accessed without authentication.
+bool _isPublicRoute(String path) {
+  const publicRoutes = <String>{
+    AppRoutes.welcome,
+    AppRoutes.auth,
+    AppRoutes.classSelection,
+    AppRoutes.help,
+    '/help/tutorials',
+    '/help/faq',
+  };
+
+  return publicRoutes.contains(path);
+}
+
+/// Bridges a stream to [ChangeNotifier] so [GoRouter] reevaluates redirects
+/// when authentication state changes.
+class GoRouterRefreshStream extends ChangeNotifier {
+  GoRouterRefreshStream(Stream<dynamic> stream) {
+    notifyListeners();
+    _subscription = stream.asBroadcastStream().listen(
+          (_) => notifyListeners(),
+        );
+  }
+
+  late final StreamSubscription<dynamic> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
 }
 
 // Placeholder screens for routes that don't have implementations yet

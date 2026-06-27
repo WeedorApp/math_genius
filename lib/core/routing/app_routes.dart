@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/user_management/models/user_model.dart' as user_models;
+
 /// Centralized route definitions for the Math Genius app
 /// Provides type-safe navigation with parameters
 class AppRoutes {
@@ -153,35 +155,39 @@ class RouteGuards {
   // Private constructor
   RouteGuards._();
 
-  /// Check if user is authenticated
-  static bool isAuthenticated() {
-    // TODO: Implement actual authentication check
-    return true; // Placeholder
+  /// Check if a user profile is available.
+  static bool isAuthenticated(user_models.User? user) {
+    return user != null && user.status == user_models.AccountStatus.active;
   }
 
-  /// Check if user has required role
-  static bool hasRole(String requiredRole) {
-    // TODO: Implement role-based access control
-    return true; // Placeholder
+  /// Check if the supplied user profile satisfies the required role.
+  static bool hasRole(
+    user_models.User? user,
+    user_models.UserRole requiredRole,
+  ) {
+    if (!isAuthenticated(user)) return false;
+
+    return user!.role == requiredRole ||
+        user.role == user_models.UserRole.admin;
   }
 
-  /// Check if user can access admin features
-  static bool isAdmin() {
-    return hasRole('admin');
+  /// Check if user can access admin features.
+  static bool isAdmin(user_models.User? user) {
+    return hasRole(user, user_models.UserRole.admin);
   }
 
-  /// Check if user is a teacher
-  static bool isTeacher() {
-    return hasRole('teacher');
+  /// Check if user can access teacher features.
+  static bool isTeacher(user_models.User? user) {
+    return hasRole(user, user_models.UserRole.teacher);
   }
 
-  /// Check if user is a parent
-  static bool isParent() {
-    return hasRole('parent');
+  /// Check if user can access parent features.
+  static bool isParent(user_models.User? user) {
+    return hasRole(user, user_models.UserRole.parent);
   }
 
-  /// Check if user is a student
-  static bool isStudent() {
-    return hasRole('student');
+  /// Check if user can access student features.
+  static bool isStudent(user_models.User? user) {
+    return hasRole(user, user_models.UserRole.student);
   }
 }
